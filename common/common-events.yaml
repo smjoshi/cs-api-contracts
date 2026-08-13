@@ -1,0 +1,35 @@
+components:
+  schemas:
+    OutboxEvent:
+      type: object
+      description: >
+        Common envelope for every event published via the Outbox Pattern.
+        See cs-architecture/architecture/integration-architecture.md for the
+        full pattern and cs-architecture/governance/event-guidelines.md for
+        delivery/idempotency rules. New file — added from cs-doc's
+        common-events.yaml; this repo previously had no event schema.
+      properties:
+        eventId:
+          type: string
+        eventType:
+          type: string
+        aggregateType:
+          type: string
+        aggregateId:
+          type: string
+        dealerId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        payload:
+          type: object
+    VehiclePublishedEvent:
+      type: object
+      description: "TODO: define the actual payload shape — currently an untyped stub in the source material."
+    LeadCreatedEvent:
+      type: object
+      description: "TODO: define the actual payload shape — currently an untyped stub in the source material."
+    DealerCreatedEvent:
+      type: object
+      description: "TODO: define the actual payload shape — currently an untyped stub in the source material."

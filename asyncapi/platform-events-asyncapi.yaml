@@ -1,0 +1,824 @@
+asyncapi: 3.0.0
+info:
+  title: Used Car Dealer Platform - Async Event API
+  version: 1.0.0
+  description: AsyncAPI contract for dealer-events and vehicle-events topics. Producers publish through transactional outbox publisher; consumers
+    process events idempotently.
+servers:
+  gcpPubSubDev:
+    host: pubsub.googleapis.com
+    protocol: googlepubsub
+    description: GCP Pub/Sub development or production project. Topic names are conceptual and should map to actual project topics.
+  awsSnsSqsAlternative:
+    host: sns-sqs.amazonaws.com
+    protocol: sns+sqs
+    description: Alternative AWS deployment using SNS topics and SQS subscriptions.
+channels:
+  dealer-events:
+    address: dealer-events
+    messages:
+      DealerCreated:
+        $ref: '#/components/messages/DealerCreated'
+      DealerUpdated:
+        $ref: '#/components/messages/DealerUpdated'
+      DealerSuspended:
+        $ref: '#/components/messages/DealerSuspended'
+      BrandingUpdated:
+        $ref: '#/components/messages/BrandingUpdated'
+      SubscriptionActivated:
+        $ref: '#/components/messages/SubscriptionActivated'
+      SubscriptionExpired:
+        $ref: '#/components/messages/SubscriptionExpired'
+  vehicle-events:
+    address: vehicle-events
+    messages:
+      VehicleCreated:
+        $ref: '#/components/messages/VehicleCreated'
+      VehicleUpdated:
+        $ref: '#/components/messages/VehicleUpdated'
+      VehiclePublished:
+        $ref: '#/components/messages/VehiclePublished'
+      VehicleSold:
+        $ref: '#/components/messages/VehicleSold'
+      VehiclePriceChanged:
+        $ref: '#/components/messages/VehiclePriceChanged'
+      VehicleImageAdded:
+        $ref: '#/components/messages/VehicleImageAdded'
+      ConditionReportUpdated:
+        $ref: '#/components/messages/ConditionReportUpdated'
+      LeadCreated:
+        $ref: '#/components/messages/LeadCreated'
+      SaleRequestCreated:
+        $ref: '#/components/messages/SaleRequestCreated'
+      FinanceEnquiryCreated:
+        $ref: '#/components/messages/FinanceEnquiryCreated'
+operations:
+  publishDealerEvents:
+    action: send
+    channel:
+      $ref: '#/channels/dealer-events'
+    summary: Dealer Service Outbox Publisher sends dealer lifecycle and subscription events.
+  consumeDealerEventsForSearch:
+    action: receive
+    channel:
+      $ref: '#/channels/dealer-events'
+    summary: Search Service consumes dealer events and updates dealer_search_document.
+  publishVehicleEvents:
+    action: send
+    channel:
+      $ref: '#/channels/vehicle-events'
+    summary: Vehicle Service Outbox Publisher sends vehicle, lead, sale request, and finance events.
+  consumeVehicleEventsForSearch:
+    action: receive
+    channel:
+      $ref: '#/channels/vehicle-events'
+    summary: Search Service consumes vehicle events and updates vehicle_search_document.
+  consumeVehicleEventsForNotification:
+    action: receive
+    channel:
+      $ref: '#/channels/vehicle-events'
+    summary: Future Notification Consumer receives lead and finance events for dealer notifications.
+components:
+  messages:
+    DealerCreated:
+      name: DealerCreated
+      title: DealerCreated
+      summary: Dealer tenant created.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/DealerCreatedEvent'
+    DealerUpdated:
+      name: DealerUpdated
+      title: DealerUpdated
+      summary: Dealer profile changed.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/DealerUpdatedEvent'
+    DealerSuspended:
+      name: DealerSuspended
+      title: DealerSuspended
+      summary: Dealer suspended and should be hidden from public search.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/DealerSuspendedEvent'
+    BrandingUpdated:
+      name: BrandingUpdated
+      title: BrandingUpdated
+      summary: Dealer public branding changed.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/BrandingUpdatedEvent'
+    SubscriptionActivated:
+      name: SubscriptionActivated
+      title: SubscriptionActivated
+      summary: Dealer subscription activated.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/SubscriptionActivatedEvent'
+    SubscriptionExpired:
+      name: SubscriptionExpired
+      title: SubscriptionExpired
+      summary: Dealer subscription expired.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/SubscriptionExpiredEvent'
+    VehicleCreated:
+      name: VehicleCreated
+      title: VehicleCreated
+      summary: Vehicle listing created.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehicleCreatedEvent'
+    VehicleUpdated:
+      name: VehicleUpdated
+      title: VehicleUpdated
+      summary: Vehicle listing updated.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehicleUpdatedEvent'
+    VehiclePublished:
+      name: VehiclePublished
+      title: VehiclePublished
+      summary: Vehicle listing published for public search.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehiclePublishedEvent'
+    VehicleSold:
+      name: VehicleSold
+      title: VehicleSold
+      summary: Vehicle marked as sold.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehicleSoldEvent'
+    VehiclePriceChanged:
+      name: VehiclePriceChanged
+      title: VehiclePriceChanged
+      summary: Vehicle asking price changed.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehiclePriceChangedEvent'
+    VehicleImageAdded:
+      name: VehicleImageAdded
+      title: VehicleImageAdded
+      summary: Vehicle image metadata added.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/VehicleImageAddedEvent'
+    ConditionReportUpdated:
+      name: ConditionReportUpdated
+      title: ConditionReportUpdated
+      summary: Vehicle condition report updated.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ConditionReportUpdatedEvent'
+    LeadCreated:
+      name: LeadCreated
+      title: LeadCreated
+      summary: Buyer/seller/finance lead created.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/LeadCreatedEvent'
+    SaleRequestCreated:
+      name: SaleRequestCreated
+      title: SaleRequestCreated
+      summary: Seller submitted vehicle sale request.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/SaleRequestCreatedEvent'
+    FinanceEnquiryCreated:
+      name: FinanceEnquiryCreated
+      title: FinanceEnquiryCreated
+      summary: Buyer submitted finance enquiry.
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/FinanceEnquiryCreatedEvent'
+  schemas:
+    EventEnvelope:
+      type: object
+      required:
+      - eventId
+      - eventType
+      - aggregateType
+      - aggregateId
+      - occurredAt
+      - source
+      - payload
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: Globally unique event identifier used for idempotency.
+        eventType:
+          type: string
+          description: Event type name, for example VehiclePublished.
+        eventVersion:
+          type: string
+          default: '1.0'
+          description: Semantic version of event contract.
+        aggregateType:
+          type: string
+          description: Aggregate root type such as Dealer, Vehicle, Lead, Subscription.
+        aggregateId:
+          type: string
+          format: uuid
+          description: Aggregate root identifier.
+        dealerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Tenant/dealer identifier when event is dealer scoped.
+        correlationId:
+          type: string
+          nullable: true
+          description: Correlation id from original request or workflow.
+        causationId:
+          type: string
+          nullable: true
+          description: Prior event/request id that caused this event.
+        occurredAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          description: Service that produced event.
+        payload:
+          type: object
+          additionalProperties: true
+    DealerStatus:
+      type: string
+      enum:
+      - active
+      - inactive
+      - suspended
+    SubscriptionStatus:
+      type: string
+      enum:
+      - trial
+      - active
+      - past_due
+      - cancelled
+      - expired
+    ListingStatus:
+      type: string
+      enum:
+      - draft
+      - available
+      - reserved
+      - sold
+      - inactive
+    LeadStatus:
+      type: string
+      enum:
+      - new
+      - contacted
+      - qualified
+      - negotiation
+      - won
+      - lost
+    SaleRequestStatus:
+      type: string
+      enum:
+      - submitted
+      - under_review
+      - accepted
+      - rejected
+      - completed
+    FinanceEnquiryStatus:
+      type: string
+      enum:
+      - new
+      - processing
+      - approved
+      - rejected
+    DealerCreatedPayload:
+      type: object
+      required:
+      - dealerId
+      - dealerName
+      - dealerSlug
+      - status
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        dealerName:
+          type: string
+        dealerSlug:
+          type: string
+        businessEmail:
+          type: string
+          format: email
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+        onboardingStatus:
+          type: string
+    DealerUpdatedPayload:
+      type: object
+      required:
+      - dealerId
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        changedFields:
+          type: array
+          items:
+            type: string
+        dealerName:
+          type: string
+          nullable: true
+        businessEmail:
+          type: string
+          format: email
+          nullable: true
+    DealerSuspendedPayload:
+      type: object
+      required:
+      - dealerId
+      - status
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+        reason:
+          type: string
+          nullable: true
+    BrandingUpdatedPayload:
+      type: object
+      required:
+      - dealerId
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subdomain:
+          type: string
+          nullable: true
+        customDomain:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          format: uri
+          nullable: true
+        primaryColor:
+          type: string
+          nullable: true
+        themeName:
+          type: string
+          nullable: true
+    SubscriptionActivatedPayload:
+      type: object
+      required:
+      - dealerId
+      - subscriptionId
+      - planCode
+      - subscriptionStatus
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+        subscriptionStatus:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        startDate:
+          type: string
+          format: date
+        renewalDate:
+          type: string
+          format: date
+          nullable: true
+    SubscriptionExpiredPayload:
+      type: object
+      required:
+      - dealerId
+      - subscriptionId
+      - subscriptionStatus
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+        subscriptionStatus:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        expiredAt:
+          type: string
+          format: date-time
+    PlanUpdatedPayload:
+      type: object
+      required:
+      - planId
+      - planCode
+      properties:
+        planId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+        changedFields:
+          type: array
+          items:
+            type: string
+    VehicleCreatedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - variantId
+      - listingStatus
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+          nullable: true
+        variantId:
+          type: string
+          format: uuid
+        listingStatus:
+          $ref: '#/components/schemas/ListingStatus'
+        askingPrice:
+          type: number
+          format: double
+          nullable: true
+    VehicleUpdatedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        changedFields:
+          type: array
+          items:
+            type: string
+    VehiclePublishedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - listingStatus
+      - listedAt
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        listingStatus:
+          $ref: '#/components/schemas/ListingStatus'
+        listedAt:
+          type: string
+          format: date-time
+    VehicleStatusChangedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - oldStatus
+      - newStatus
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        oldStatus:
+          $ref: '#/components/schemas/ListingStatus'
+        newStatus:
+          $ref: '#/components/schemas/ListingStatus'
+        reason:
+          type: string
+          nullable: true
+    VehicleSoldPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - soldAt
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        soldAt:
+          type: string
+          format: date-time
+        salePrice:
+          type: number
+          format: double
+          nullable: true
+    VehiclePriceChangedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - oldPrice
+      - newPrice
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        oldPrice:
+          type: number
+          format: double
+          nullable: true
+        newPrice:
+          type: number
+          format: double
+        changeReason:
+          type: string
+          nullable: true
+    VehicleImageAddedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - imageId
+      - imageUrl
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        imageId:
+          type: string
+          format: uuid
+        imageUrl:
+          type: string
+          format: uri
+        thumbnailUrl:
+          type: string
+          format: uri
+          nullable: true
+        isPrimary:
+          type: boolean
+    ConditionReportUpdatedPayload:
+      type: object
+      required:
+      - vehicleId
+      - dealerId
+      - conditionReportId
+      properties:
+        vehicleId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        conditionReportId:
+          type: string
+          format: uuid
+        conditionScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+    LeadCreatedPayload:
+      type: object
+      required:
+      - leadId
+      - dealerId
+      - customerId
+      - leadType
+      properties:
+        leadId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+          nullable: true
+        customerId:
+          type: string
+          format: uuid
+        leadType:
+          type: string
+        leadStatus:
+          $ref: '#/components/schemas/LeadStatus'
+    SaleRequestCreatedPayload:
+      type: object
+      required:
+      - saleRequestId
+      - dealerId
+      - customerId
+      - requestStatus
+      properties:
+        saleRequestId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        manufacturerName:
+          type: string
+          nullable: true
+        modelName:
+          type: string
+          nullable: true
+        requestStatus:
+          $ref: '#/components/schemas/SaleRequestStatus'
+    FinanceEnquiryCreatedPayload:
+      type: object
+      required:
+      - financeEnquiryId
+      - dealerId
+      - customerId
+      - enquiryStatus
+      properties:
+        financeEnquiryId:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+          nullable: true
+        customerId:
+          type: string
+          format: uuid
+        requestedLoanAmount:
+          type: number
+          format: double
+          nullable: true
+        enquiryStatus:
+          $ref: '#/components/schemas/FinanceEnquiryStatus'
+    DealerCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerCreated
+          payload:
+            $ref: '#/components/schemas/DealerCreatedPayload'
+    DealerUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerUpdated
+          payload:
+            $ref: '#/components/schemas/DealerUpdatedPayload'
+    DealerSuspendedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerSuspended
+          payload:
+            $ref: '#/components/schemas/DealerSuspendedPayload'
+    BrandingUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: BrandingUpdated
+          payload:
+            $ref: '#/components/schemas/BrandingUpdatedPayload'
+    SubscriptionActivatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: SubscriptionActivated
+          payload:
+            $ref: '#/components/schemas/SubscriptionActivatedPayload'
+    SubscriptionExpiredEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: SubscriptionExpired
+          payload:
+            $ref: '#/components/schemas/SubscriptionExpiredPayload'
+    VehicleCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehicleCreated
+          payload:
+            $ref: '#/components/schemas/VehicleCreatedPayload'
+    VehicleUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehicleUpdated
+          payload:
+            $ref: '#/components/schemas/VehicleUpdatedPayload'
+    VehiclePublishedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehiclePublished
+          payload:
+            $ref: '#/components/schemas/VehiclePublishedPayload'
+    VehicleSoldEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehicleSold
+          payload:
+            $ref: '#/components/schemas/VehicleSoldPayload'
+    VehiclePriceChangedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehiclePriceChanged
+          payload:
+            $ref: '#/components/schemas/VehiclePriceChangedPayload'
+    VehicleImageAddedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: VehicleImageAdded
+          payload:
+            $ref: '#/components/schemas/VehicleImageAddedPayload'
+    ConditionReportUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: ConditionReportUpdated
+          payload:
+            $ref: '#/components/schemas/ConditionReportUpdatedPayload'
+    LeadCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: LeadCreated
+          payload:
+            $ref: '#/components/schemas/LeadCreatedPayload'
+    SaleRequestCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: SaleRequestCreated
+          payload:
+            $ref: '#/components/schemas/SaleRequestCreatedPayload'
+    FinanceEnquiryCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: FinanceEnquiryCreated
+          payload:
+            $ref: '#/components/schemas/FinanceEnquiryCreatedPayload'

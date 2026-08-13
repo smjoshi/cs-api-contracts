@@ -2,14 +2,37 @@ components:
   schemas:
     Error:
       type: object
+      description: >
+        Merged from cs-doc's common-error.yaml (richer field set: timestamp,
+        traceId, details array) and this repo's original Error schema name,
+        which is kept so existing $ref usages don't break.
       required:
+        - timestamp
+        - traceId
         - code
         - message
       properties:
+        timestamp:
+          type: string
+          format: date-time
+        traceId:
+          type: string
         code:
           type: string
         message:
           type: string
         details:
-          type: object
-          additionalProperties: true
+          type: array
+          items:
+            type: string
+  responses:
+    BadRequest:
+      description: Bad Request
+    Unauthorized:
+      description: Unauthorized
+    Forbidden:
+      description: Forbidden
+    NotFound:
+      description: Not Found
+    Conflict:
+      description: Conflict

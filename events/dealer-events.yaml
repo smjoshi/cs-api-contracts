@@ -1,0 +1,313 @@
+openapi: 3.1.0
+info:
+  title: Used Car Dealer Platform - Dealer Events Contract
+  version: 1.0.0
+  description: Event contracts published by Dealer Service through the transactional outbox and event bus.
+components:
+  schemas:
+    EventEnvelope:
+      type: object
+      required:
+      - eventId
+      - eventType
+      - aggregateType
+      - aggregateId
+      - occurredAt
+      - source
+      - payload
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: Globally unique event identifier used for idempotency.
+        eventType:
+          type: string
+          description: Event type name, for example VehiclePublished.
+        eventVersion:
+          type: string
+          default: '1.0'
+          description: Semantic version of event contract.
+        aggregateType:
+          type: string
+          description: Aggregate root type such as Dealer, Vehicle, Lead, Subscription.
+        aggregateId:
+          type: string
+          format: uuid
+          description: Aggregate root identifier.
+        dealerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Tenant/dealer identifier when event is dealer scoped.
+        correlationId:
+          type: string
+          nullable: true
+          description: Correlation id from original request or workflow.
+        causationId:
+          type: string
+          nullable: true
+          description: Prior event/request id that caused this event.
+        occurredAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          description: Service that produced event.
+        payload:
+          type: object
+          additionalProperties: true
+    DealerStatus:
+      type: string
+      enum:
+      - active
+      - inactive
+      - suspended
+    SubscriptionStatus:
+      type: string
+      enum:
+      - trial
+      - active
+      - past_due
+      - cancelled
+      - expired
+    ListingStatus:
+      type: string
+      enum:
+      - draft
+      - available
+      - reserved
+      - sold
+      - inactive
+    LeadStatus:
+      type: string
+      enum:
+      - new
+      - contacted
+      - qualified
+      - negotiation
+      - won
+      - lost
+    SaleRequestStatus:
+      type: string
+      enum:
+      - submitted
+      - under_review
+      - accepted
+      - rejected
+      - completed
+    FinanceEnquiryStatus:
+      type: string
+      enum:
+      - new
+      - processing
+      - approved
+      - rejected
+    DealerCreatedPayload:
+      type: object
+      required:
+      - dealerId
+      - dealerName
+      - dealerSlug
+      - status
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        dealerName:
+          type: string
+        dealerSlug:
+          type: string
+        businessEmail:
+          type: string
+          format: email
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+        onboardingStatus:
+          type: string
+    DealerUpdatedPayload:
+      type: object
+      required:
+      - dealerId
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        changedFields:
+          type: array
+          items:
+            type: string
+        dealerName:
+          type: string
+          nullable: true
+        businessEmail:
+          type: string
+          format: email
+          nullable: true
+    DealerSuspendedPayload:
+      type: object
+      required:
+      - dealerId
+      - status
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+        reason:
+          type: string
+          nullable: true
+    BrandingUpdatedPayload:
+      type: object
+      required:
+      - dealerId
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subdomain:
+          type: string
+          nullable: true
+        customDomain:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          format: uri
+          nullable: true
+        primaryColor:
+          type: string
+          nullable: true
+        themeName:
+          type: string
+          nullable: true
+    SubscriptionActivatedPayload:
+      type: object
+      required:
+      - dealerId
+      - subscriptionId
+      - planCode
+      - subscriptionStatus
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+        subscriptionStatus:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        startDate:
+          type: string
+          format: date
+        renewalDate:
+          type: string
+          format: date
+          nullable: true
+    SubscriptionExpiredPayload:
+      type: object
+      required:
+      - dealerId
+      - subscriptionId
+      - subscriptionStatus
+      properties:
+        dealerId:
+          type: string
+          format: uuid
+        subscriptionId:
+          type: string
+          format: uuid
+        subscriptionStatus:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        expiredAt:
+          type: string
+          format: date-time
+    PlanUpdatedPayload:
+      type: object
+      required:
+      - planId
+      - planCode
+      properties:
+        planId:
+          type: string
+          format: uuid
+        planCode:
+          type: string
+        changedFields:
+          type: array
+          items:
+            type: string
+    DealerCreatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerCreated
+          payload:
+            $ref: '#/components/schemas/DealerCreatedPayload'
+    DealerUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerUpdated
+          payload:
+            $ref: '#/components/schemas/DealerUpdatedPayload'
+    DealerActivatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerActivated
+          payload:
+            $ref: '#/components/schemas/DealerSuspendedPayload'
+    DealerSuspendedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: DealerSuspended
+          payload:
+            $ref: '#/components/schemas/DealerSuspendedPayload'
+    BrandingUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: BrandingUpdated
+          payload:
+            $ref: '#/components/schemas/BrandingUpdatedPayload'
+    SubscriptionActivatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: SubscriptionActivated
+          payload:
+            $ref: '#/components/schemas/SubscriptionActivatedPayload'
+    SubscriptionExpiredEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: SubscriptionExpired
+          payload:
+            $ref: '#/components/schemas/SubscriptionExpiredPayload'
+    PlanUpdatedEvent:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        properties:
+          eventType:
+            const: PlanUpdated
+          payload:
+            $ref: '#/components/schemas/PlanUpdatedPayload'

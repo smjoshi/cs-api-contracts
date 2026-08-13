@@ -8,3 +8,18 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
+  schemas:
+    JwtClaims:
+      type: object
+      description: >
+        Claims carried in the Bearer JWT. dealerId is the tenant-scoping claim
+        referenced throughout cs-architecture — see architecture/multitenancy.md.
+        Added from cs-doc's common-security.yaml; the two security schemes
+        above (BearerAuth, ApiKeyAuth) were already present in this repo.
+      properties:
+        dealerId:
+          type: string
+        userId:
+          type: string
+        role:
+          type: string
