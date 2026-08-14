@@ -1,9 +1,12 @@
 openapi: 3.1.0
 info:
   title: Used Car Dealer Platform - Vehicle Service API
-  version: 1.0.0
-  description: Vehicle master data, listings, images, condition reports, pricing, leads, sale requests, finance enquiries, and AI-assisted vehicle
-    endpoints.
+  version: 2.0.0
+  description: Vehicle master data, listings, images, condition reports, pricing, leads, sale requests, finance
+    enquiries, and AI-assisted vehicle endpoints. Conforms to decisions/adr-010-contract-conventions.md
+    (cs-architecture) — no generic response envelopes, /me/ scoping for dealer-owned resources, dedicated
+    PATCH schemas, standard status codes. Vehicle master data (manufacturers/models/variants) is shared
+    platform catalog data, not dealer-owned, so it stays on {id}-style admin paths rather than /me/.
 servers:
 - url: https://api.yourplatform.com
   description: Production
@@ -18,60 +21,58 @@ paths:
       - Vehicle Master Data
       summary: List manufacturers
       operationId: listManufacturers
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/ManufacturerListResponse'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-      security: []
     post:
       tags:
       - Vehicle Master Data
-      summary: Create manufacturer
+      summary: Create manufacturer (platform admin)
       operationId: createManufacturer
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Manufacturer created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ManufacturerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate manufacturer name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/ManufacturerRequest'
   /api/v1/vehicle-master/manufacturers/{manufacturerId}:
     put:
       tags:
       - Vehicle Master Data
-      summary: Update manufacturer
+      summary: Update manufacturer (platform admin)
       operationId: updateManufacturer
       responses:
         '200':
@@ -79,7 +80,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ManufacturerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -88,6 +89,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/ManufacturerIdPath'
       requestBody:
@@ -95,73 +98,69 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/ManufacturerRequest'
   /api/v1/vehicle-master/manufacturers/{manufacturerId}/models:
     get:
       tags:
       - Vehicle Master Data
       summary: List models by manufacturer
       operationId: listModelsByManufacturer
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: '#/components/schemas/ModelListResponse'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/ManufacturerIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-      security: []
   /api/v1/vehicle-master/models:
     post:
       tags:
       - Vehicle Master Data
-      summary: Create model
+      summary: Create model (platform admin)
       operationId: createModel
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Model created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ModelResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate model name within this manufacturer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/ModelRequest'
   /api/v1/vehicle-master/models/{modelId}:
     put:
       tags:
       - Vehicle Master Data
-      summary: Update model
+      summary: Update model (platform admin)
       operationId: updateModel
       responses:
         '200':
@@ -169,7 +168,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ModelResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -178,6 +177,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/ModelIdPath'
       requestBody:
@@ -185,96 +186,86 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/ModelRequest'
   /api/v1/vehicle-master/models/{modelId}/variants:
     get:
       tags:
       - Vehicle Master Data
       summary: List variants by model
       operationId: listVariantsByModel
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: '#/components/schemas/VariantListResponse'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/ModelIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-      security: []
   /api/v1/vehicle-master/variants:
     post:
       tags:
       - Vehicle Master Data
-      summary: Create variant
+      summary: Create variant (platform admin)
       operationId: createVariant
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Variant created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VariantResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate variant name within this model
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/VariantRequest'
   /api/v1/vehicle-master/variants/{variantId}:
     get:
       tags:
       - Vehicle Master Data
       summary: Get variant
       operationId: getVariant
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: '#/components/schemas/VariantResponse'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/VariantIdPath'
-      security: []
     put:
       tags:
       - Vehicle Master Data
-      summary: Update variant
+      summary: Update variant (platform admin)
       operationId: updateVariant
       responses:
         '200':
@@ -282,7 +273,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VariantResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -291,6 +282,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VariantIdPath'
       requestBody:
@@ -298,46 +291,48 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GenericResponse'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles:
+              $ref: '#/components/schemas/VariantRequest'
+  /api/v1/me/vehicles:
     post:
       tags:
       - Vehicles
-      summary: Create vehicle
+      summary: Create own vehicle listing
       operationId: createVehicle
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Vehicle created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VehicleResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate registration number for this dealer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     get:
       tags:
       - Vehicles
-      summary: List vehicles
+      summary: List own vehicles
       operationId: listVehicles
       responses:
         '200':
@@ -345,23 +340,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/VehicleListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/vehicles/{vehicleId}:
+  /api/v1/me/vehicles/{vehicleId}:
     get:
       tags:
       - Vehicles
-      summary: Get vehicle
+      summary: Get own vehicle
       operationId: getVehicle
       responses:
         '200':
@@ -369,9 +360,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/VehicleResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -383,7 +372,7 @@ paths:
     put:
       tags:
       - Vehicles
-      summary: Update vehicle
+      summary: Update own vehicle
       operationId: updateVehicle
       responses:
         '200':
@@ -391,7 +380,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VehicleResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -400,6 +389,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
@@ -408,11 +399,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/publish:
+  /api/v1/me/vehicles/{vehicleId}/publish:
     patch:
       tags:
       - Vehicles
@@ -424,18 +411,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/VehicleResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          description: Vehicle not eligible for publishing (e.g. missing required images/condition report)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
-  /api/v1/vehicles/{vehicleId}/status:
+  /api/v1/me/vehicles/{vehicleId}/status:
     patch:
       tags:
       - Vehicles
@@ -447,7 +438,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VehicleResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -463,12 +454,8 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/sold:
+              $ref: '#/components/schemas/VehicleStatusPatchRequest'
+  /api/v1/me/vehicles/{vehicleId}/sold:
     patch:
       tags:
       - Vehicles
@@ -480,7 +467,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/VehicleResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -492,16 +479,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/deactivate:
+              $ref: '#/components/schemas/VehicleSoldPatchRequest'
+  /api/v1/me/vehicles/{vehicleId}/deactivate:
     patch:
       tags:
       - Vehicles
@@ -513,9 +496,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/VehicleResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -524,17 +505,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/images/upload-url:
+  /api/v1/me/vehicles/{vehicleId}/images/upload-url:
     post:
       tags:
       - Vehicle Images
@@ -542,11 +513,11 @@ paths:
       operationId: generateVehicleImageUploadUrl
       responses:
         '200':
-          description: Success
+          description: Signed upload URL issued (not a persisted resource, so 200 rather than 201)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ImageUploadUrlResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -562,24 +533,24 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ImageRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/images:
+              $ref: '#/components/schemas/ImageUploadUrlRequest'
+  /api/v1/me/vehicles/{vehicleId}/images:
     post:
       tags:
       - Vehicle Images
       summary: Save image metadata
       operationId: createVehicleImage
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Image metadata saved
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ImageResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -588,6 +559,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
@@ -596,10 +569,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ImageRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     get:
       tags:
       - Vehicle Images
@@ -611,9 +580,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/ImageListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -622,7 +589,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
-  /api/v1/vehicles/{vehicleId}/images/{imageId}/primary:
+  /api/v1/me/vehicles/{vehicleId}/images/{imageId}/primary:
     patch:
       tags:
       - Vehicle Images
@@ -634,9 +601,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/ImageResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -646,21 +611,15 @@ paths:
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       - $ref: '#/components/parameters/ImageIdPath'
-  /api/v1/vehicles/{vehicleId}/images/{imageId}:
+  /api/v1/me/vehicles/{vehicleId}/images/{imageId}:
     delete:
       tags:
       - Vehicle Images
       summary: Delete image
       operationId: deleteVehicleImage
       responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '204':
+          description: Image deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -670,19 +629,23 @@ paths:
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       - $ref: '#/components/parameters/ImageIdPath'
-  /api/v1/vehicles/{vehicleId}/condition-report:
+  /api/v1/me/vehicles/{vehicleId}/condition-report:
     post:
       tags:
       - Condition Reports
       summary: Create condition report
       operationId: createConditionReport
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Condition report created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ConditionReportResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -691,6 +654,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: A condition report already exists for this vehicle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
@@ -699,10 +670,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ConditionReportRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     get:
       tags:
       - Condition Reports
@@ -714,9 +681,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/ConditionReportResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -736,7 +701,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ConditionReportResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -745,6 +710,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
@@ -753,15 +720,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ConditionReportRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/condition-report/status:
+  /api/v1/me/vehicles/{vehicleId}/condition-report/status:
     patch:
       tags:
       - Condition Reports
-      summary: Update condition status
+      summary: Update condition report status
       operationId: updateConditionReportStatus
       responses:
         '200':
@@ -769,7 +732,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/ConditionReportResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -785,12 +748,8 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ConditionReportRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/price-history:
+              $ref: '#/components/schemas/ConditionReportStatusPatchRequest'
+  /api/v1/me/vehicles/{vehicleId}/price-history:
     get:
       tags:
       - Vehicle Pricing
@@ -802,9 +761,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/PriceHistoryListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -815,19 +772,19 @@ paths:
       - $ref: '#/components/parameters/VehicleIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/vehicles/{vehicleId}/price-change:
+  /api/v1/me/vehicles/{vehicleId}/price-change:
     post:
       tags:
       - Vehicle Pricing
       summary: Change price
       operationId: changeVehiclePrice
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Price change recorded
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/PriceHistoryEntryResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -836,6 +793,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
       requestBody:
@@ -843,47 +802,44 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/PriceChangeRequest'
   /api/v1/leads:
     post:
       tags:
       - Leads
       summary: Create lead
+      description: Public — a buyer expressing interest in a vehicle. Not dealer self-service, so this stays
+        unauthenticated and outside /me/.
       operationId: createLead
+      security: []
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Lead created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/LeadResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/LeadRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-      security: []
+  /api/v1/me/leads:
     get:
       tags:
       - Leads
-      summary: List leads
+      summary: List own leads
       operationId: listLeads
       responses:
         '200':
@@ -891,23 +847,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/LeadListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/leads/{leadId}:
+  /api/v1/me/leads/{leadId}:
     get:
       tags:
       - Leads
-      summary: Get lead
+      summary: Get own lead
       operationId: getLead
       responses:
         '200':
@@ -915,9 +867,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/LeadResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -926,7 +876,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/LeadIdPath'
-  /api/v1/leads/{leadId}/status:
+  /api/v1/me/leads/{leadId}/status:
     patch:
       tags:
       - Leads
@@ -938,7 +888,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/LeadResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -954,24 +904,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LeadRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/leads/{leadId}/notes:
+              $ref: '#/components/schemas/LeadStatusPatchRequest'
+  /api/v1/me/leads/{leadId}/notes:
     post:
       tags:
       - Leads
       summary: Add lead note
       operationId: addLeadNote
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Note added
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/LeadNoteResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -987,47 +933,41 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LeadRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/LeadNoteRequest'
   /api/v1/sale-requests:
     post:
       tags:
       - Sale Requests
       summary: Submit vehicle for sale
+      description: Public — a customer offering their vehicle to a dealer. Not dealer self-service.
       operationId: createSaleRequest
+      security: []
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Sale request created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/SaleRequestResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SaleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-      security: []
+              $ref: '#/components/schemas/SaleRequestCreateRequest'
+  /api/v1/me/sale-requests:
     get:
       tags:
       - Sale Requests
-      summary: List sale requests
+      summary: List sale requests directed to own dealership
       operationId: listSaleRequests
       responses:
         '200':
@@ -1035,19 +975,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/SaleRequestListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/sale-requests/{saleRequestId}:
+  /api/v1/me/sale-requests/{saleRequestId}:
     get:
       tags:
       - Sale Requests
@@ -1059,9 +995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/SaleRequestResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1070,7 +1004,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/SaleRequestIdPath'
-  /api/v1/sale-requests/{saleRequestId}/status:
+  /api/v1/me/sale-requests/{saleRequestId}/status:
     patch:
       tags:
       - Sale Requests
@@ -1082,7 +1016,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/SaleRequestResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1098,47 +1032,43 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SaleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/SaleRequestStatusPatchRequest'
   /api/v1/finance-enquiries:
     post:
       tags:
       - Finance Enquiries
       summary: Create finance enquiry
+      description: Public — a buyer requesting financing. Not dealer self-service.
       operationId: createFinanceEnquiry
+      security: []
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Finance enquiry created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/FinanceEnquiryResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FinanceRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-      security: []
+              $ref: '#/components/schemas/FinanceEnquiryCreateRequest'
+  /api/v1/me/finance-enquiries:
     get:
       tags:
       - Finance Enquiries
-      summary: List finance enquiries
+      summary: List finance enquiries for own vehicles
       operationId: listFinanceEnquiries
       responses:
         '200':
@@ -1146,19 +1076,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/FinanceEnquiryListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/finance-enquiries/{financeEnquiryId}:
+  /api/v1/me/finance-enquiries/{financeEnquiryId}:
     get:
       tags:
       - Finance Enquiries
@@ -1170,9 +1096,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/FinanceEnquiryResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1181,7 +1105,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/FinanceEnquiryIdPath'
-  /api/v1/finance-enquiries/{financeEnquiryId}/status:
+  /api/v1/me/finance-enquiries/{financeEnquiryId}/status:
     patch:
       tags:
       - Finance Enquiries
@@ -1193,7 +1117,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/FinanceEnquiryResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1209,12 +1133,8 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/FinanceRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/ai-description:
+              $ref: '#/components/schemas/FinanceEnquiryStatusPatchRequest'
+  /api/v1/me/vehicles/{vehicleId}/ai-description:
     post:
       tags:
       - AI Assistance
@@ -1222,13 +1142,12 @@ paths:
       operationId: generateVehicleDescription
       responses:
         '200':
-          description: Success
+          description: Generated description (not a persisted resource on its own — applied via the vehicle
+            update endpoint)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/AiDescriptionResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1237,17 +1156,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VehicleRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/vehicles/{vehicleId}/listing-score:
+  /api/v1/me/vehicles/{vehicleId}/listing-score:
     post:
       tags:
       - AI Assistance
@@ -1259,9 +1168,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/AiListingScoreResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1270,7 +1177,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/VehicleIdPath'
-  /api/v1/vehicles/{vehicleId}/condition-summary:
+  /api/v1/me/vehicles/{vehicleId}/condition-summary:
     post:
       tags:
       - AI Assistance
@@ -1282,7 +1189,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/AiConditionSummaryResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1299,10 +1206,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ConditionReportRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
 components:
   securitySchemes:
     bearerAuth:
@@ -1310,41 +1213,6 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
-    DealerIdPath:
-      name: dealerId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    BranchIdPath:
-      name: branchId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    UserIdPath:
-      name: userId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    PlanIdPath:
-      name: planId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    SubscriptionIdPath:
-      name: subscriptionId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     VehicleIdPath:
       name: vehicleId
       in: path
@@ -1415,22 +1283,9 @@ components:
       schema:
         type: integer
         default: 20
-    QueryText:
-      name: q
-      in: query
-      required: false
-      schema:
-        type: string
-    LimitQuery:
-      name: limit
-      in: query
-      required: false
-      schema:
-        type: integer
-        default: 8
   responses:
     BadRequest:
-      description: Bad request
+      description: Malformed request (bad JSON, wrong type)
       content:
         application/json:
           schema:
@@ -1453,8 +1308,8 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-    Conflict:
-      description: Conflict
+    UnprocessableEntity:
+      description: Semantically invalid — valid JSON/types, but fails a business rule
       content:
         application/json:
           schema:
@@ -1462,6 +1317,11 @@ components:
   schemas:
     ErrorResponse:
       type: object
+      required:
+      - timestamp
+      - traceId
+      - code
+      - message
       properties:
         timestamp:
           type: string
@@ -1476,88 +1336,126 @@ components:
           type: array
           items:
             type: string
-    GenericResponse:
-      type: object
-      additionalProperties: true
-      example:
-        id: 018f78a0-31b2-7d4a-bd00-09fe6fbb0001
-        status: success
-    PageResponse:
+    ResponseMeta:
       type: object
       properties:
-        items:
-          type: array
-          items:
-            type: object
         page:
-          type: object
-    DealerRequest:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
+    ManufacturerRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+    ManufacturerResponse:
       type: object
       properties:
-        dealerName:
-          type: string
-        dealerSlug:
-          type: string
-        businessEmail:
-          type: string
-          format: email
-    BranchRequest:
-      type: object
-      properties:
-        branchName:
-          type: string
-        city:
-          type: string
-        state:
-          type: string
-        isPrimary:
-          type: boolean
-    UserRequest:
-      type: object
-      properties:
-        firstName:
-          type: string
-        email:
-          type: string
-          format: email
-        role:
-          type: string
-          enum:
-          - owner
-          - admin
-          - manager
-          - sales
-          - support
-    BrandingRequest:
-      type: object
-      properties:
-        logoUrl:
-          type: string
-        primaryColor:
-          type: string
-        customDomain:
-          type: string
-        subdomain:
-          type: string
-    PlanRequest:
-      type: object
-      properties:
-        planName:
-          type: string
-        planCode:
-          type: string
-        monthlyPrice:
-          type: number
-    SubscriptionRequest:
-      type: object
-      properties:
-        planId:
+        id:
           type: string
           format: uuid
-        billingCycle:
+        name:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+    ManufacturerListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManufacturerResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    ModelRequest:
+      type: object
+      required:
+      - manufacturerId
+      - name
+      properties:
+        manufacturerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+    ModelResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        manufacturerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ModelListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    VariantRequest:
+      type: object
+      required:
+      - modelId
+      - name
+      properties:
+        modelId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fuelType:
+          type: string
+        transmission:
+          type: string
+    VariantResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        modelId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        fuelType:
+          type: string
+        transmission:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    VariantListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VariantResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     VehicleRequest:
       type: object
+      required:
+      - variantId
+      - registrationNumber
+      - askingPrice
       properties:
         variantId:
           type: string
@@ -1568,8 +1466,80 @@ components:
           type: number
         kilometersDriven:
           type: integer
+    VehicleStatus:
+      type: string
+      enum:
+      - draft
+      - published
+      - sold
+      - deactivated
+    VehicleResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        variantId:
+          type: string
+          format: uuid
+        registrationNumber:
+          type: string
+        askingPrice:
+          type: number
+        kilometersDriven:
+          type: integer
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    VehicleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    VehicleStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/VehicleStatus'
+    VehicleSoldPatchRequest:
+      type: object
+      properties:
+        soldPrice:
+          type: number
+        soldAt:
+          type: string
+          format: date-time
+    ImageUploadUrlRequest:
+      type: object
+      required:
+      - imageType
+      properties:
+        imageType:
+          type: string
+    ImageUploadUrlResponse:
+      type: object
+      properties:
+        uploadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
     ImageRequest:
       type: object
+      required:
+      - imageUrl
+      - imageType
       properties:
         imageUrl:
           type: string
@@ -1577,6 +1547,30 @@ components:
           type: string
         isPrimary:
           type: boolean
+    ImageResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        imageUrl:
+          type: string
+        imageType:
+          type: string
+        isPrimary:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    ImageListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     ConditionReportRequest:
       type: object
       properties:
@@ -1586,8 +1580,76 @@ components:
           type: string
         conditionScore:
           type: integer
+    ConditionReportStatus:
+      type: string
+      enum:
+      - draft
+      - submitted
+      - approved
+      - rejected
+    ConditionReportResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        exteriorCondition:
+          type: string
+        interiorCondition:
+          type: string
+        conditionScore:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ConditionReportStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ConditionReportStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/ConditionReportStatus'
+    PriceChangeRequest:
+      type: object
+      required:
+      - newPrice
+      properties:
+        newPrice:
+          type: number
+        reason:
+          type: string
+    PriceHistoryEntryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        price:
+          type: number
+        reason:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+    PriceHistoryListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceHistoryEntryResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     LeadRequest:
       type: object
+      required:
+      - vehicleId
+      - customer
       properties:
         vehicleId:
           type: string
@@ -1596,8 +1658,75 @@ components:
           type: object
         leadType:
           type: string
-    SaleRequest:
+    LeadStatus:
+      type: string
+      enum:
+      - new
+      - contacted
+      - qualified
+      - closed_won
+      - closed_lost
+    LeadResponse:
       type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        customer:
+          type: object
+        leadType:
+          type: string
+        status:
+          $ref: '#/components/schemas/LeadStatus'
+        createdAt:
+          type: string
+          format: date-time
+    LeadListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeadResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    LeadStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/LeadStatus'
+    LeadNoteRequest:
+      type: object
+      required:
+      - note
+      properties:
+        note:
+          type: string
+    LeadNoteResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        note:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    SaleRequestCreateRequest:
+      type: object
+      description: Public submission — dealerId here is the customer's target-dealer selection, not an
+        authorization claim (no dealer JWT exists at submission time), so it does not conflict with the
+        "never trust dealerId from a request body" rule in governance/coding-standards.md, which applies to
+        authenticated dealer-scoped requests.
+      required:
+      - dealerId
+      - customer
       properties:
         dealerId:
           type: string
@@ -1608,8 +1737,56 @@ components:
           type: string
         modelName:
           type: string
-    FinanceRequest:
+    SaleRequestStatus:
+      type: string
+      enum:
+      - new
+      - under_review
+      - offer_made
+      - accepted
+      - rejected
+    SaleRequestResponse:
       type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dealerId:
+          type: string
+          format: uuid
+        customer:
+          type: object
+        manufacturerName:
+          type: string
+        modelName:
+          type: string
+        status:
+          $ref: '#/components/schemas/SaleRequestStatus'
+        createdAt:
+          type: string
+          format: date-time
+    SaleRequestListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleRequestResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    SaleRequestStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/SaleRequestStatus'
+    FinanceEnquiryCreateRequest:
+      type: object
+      required:
+      - vehicleId
+      - customer
+      - requestedLoanAmount
       properties:
         vehicleId:
           type: string
@@ -1618,23 +1795,65 @@ components:
           type: object
         requestedLoanAmount:
           type: number
-    SearchResponse:
+    FinanceEnquiryStatus:
+      type: string
+      enum:
+      - new
+      - under_review
+      - approved
+      - declined
+    FinanceEnquiryResponse:
       type: object
       properties:
-        items:
+        id:
+          type: string
+          format: uuid
+        vehicleId:
+          type: string
+          format: uuid
+        customer:
+          type: object
+        requestedLoanAmount:
+          type: number
+        status:
+          $ref: '#/components/schemas/FinanceEnquiryStatus'
+        createdAt:
+          type: string
+          format: date-time
+    FinanceEnquiryListResponse:
+      type: object
+      properties:
+        data:
           type: array
           items:
-            type: object
-        page:
-          type: object
-        facets:
-          type: object
-    ReindexRequest:
+            $ref: '#/components/schemas/FinanceEnquiryResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    FinanceEnquiryStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/FinanceEnquiryStatus'
+    AiDescriptionResponse:
       type: object
       properties:
-        indexName:
+        description:
           type: string
-        reason:
+    AiListingScoreResponse:
+      type: object
+      properties:
+        score:
+          type: integer
+        feedback:
+          type: array
+          items:
+            type: string
+    AiConditionSummaryResponse:
+      type: object
+      properties:
+        summary:
           type: string
 tags:
 - name: Vehicle Master Data

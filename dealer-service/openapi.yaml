@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: Used Car Dealer Platform - Dealer Service API
-  version: 1.0.0
+  version: 2.0.0
   description: Dealer onboarding, resolution, branches, users, branding, plans, subscriptions, and entitlements.
+    Conforms to decisions/adr-010-contract-conventions.md (cs-architecture) — no generic response envelopes,
+    /me/ scoping for dealer self-service, dedicated PATCH schemas, standard status codes.
 servers:
 - url: https://api.yourplatform.com
   description: Production
@@ -16,37 +18,42 @@ paths:
       tags:
       - Dealers
       summary: Register dealer
+      description: Public self-registration — no dealer JWT exists yet at this point.
       operationId: createDealer
+      security: []
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Dealer registered
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URL of the newly created dealer resource
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate dealer slug or business email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/DealerRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}:
+  /api/v1/me:
     get:
       tags:
       - Dealers
-      summary: Get dealer
+      summary: Get own dealer profile
       operationId: getDealer
       responses:
         '200':
@@ -54,21 +61,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/DealerResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
     put:
       tags:
       - Dealers
-      summary: Update dealer
+      summary: Update own dealer profile
       operationId: updateDealer
       responses:
         '200':
@@ -76,7 +79,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -85,23 +88,21 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/DealerRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
   /api/v1/dealers/{dealerId}/status:
     patch:
       tags:
       - Dealers
-      summary: Update dealer status
+      summary: Update dealer status (platform admin)
+      description: Admin/internal only — activating, suspending, or deactivating a dealer account. Not a
+        dealer self-service action, so stays on the {dealerId} path rather than /me/.
       operationId: updateDealerStatus
       responses:
         '200':
@@ -109,7 +110,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -118,6 +119,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/DealerIdPath'
       requestBody:
@@ -125,16 +128,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DealerRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/onboarding-status:
+              $ref: '#/components/schemas/DealerStatusPatchRequest'
+  /api/v1/me/onboarding-status:
     patch:
       tags:
       - Dealers
-      summary: Update onboarding status
+      summary: Update own onboarding status
+      description: Self-service — the dealer advancing through their own onboarding flow.
       operationId: updateDealerOnboardingStatus
       responses:
         '200':
@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -151,37 +151,32 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/DealerRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/DealerOnboardingStatusPatchRequest'
   /api/v1/dealers/resolve:
     get:
       tags:
       - Dealer Resolution
       summary: Resolve dealer by subdomain
+      description: Public lookup used by the storefront/frontend — caller is not the dealer, so this stays
+        query-scoped rather than moving to /me/.
       operationId: resolveDealerBySubdomain
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
@@ -190,26 +185,22 @@ paths:
         required: true
         schema:
           type: string
-      security: []
   /api/v1/dealers/resolve-slug/{slug}:
     get:
       tags:
       - Dealer Resolution
       summary: Resolve dealer by slug
       operationId: resolveDealerBySlug
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
@@ -218,26 +209,22 @@ paths:
         required: true
         schema:
           type: string
-      security: []
   /api/v1/dealers/resolve-domain:
     get:
       tags:
       - Dealer Resolution
       summary: Resolve dealer by custom domain
       operationId: resolveDealerByCustomDomain
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/DealerResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
@@ -246,44 +233,41 @@ paths:
         required: true
         schema:
           type: string
-      security: []
-  /api/v1/dealers/{dealerId}/branches:
+  /api/v1/me/branches:
     post:
       tags:
       - Dealer Branches
-      summary: Create branch
+      summary: Create own branch
       operationId: createDealerBranch
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Branch created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/BranchResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/BranchRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     get:
       tags:
       - Dealer Branches
-      summary: List branches
+      summary: List own branches
       operationId: listDealerBranches
       responses:
         '200':
@@ -291,24 +275,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/BranchListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/dealers/{dealerId}/branches/{branchId}:
+  /api/v1/me/branches/{branchId}:
     get:
       tags:
       - Dealer Branches
-      summary: Get branch
+      summary: Get own branch
       operationId: getDealerBranch
       responses:
         '200':
@@ -316,9 +295,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/BranchResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -326,12 +303,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/BranchIdPath'
     put:
       tags:
       - Dealer Branches
-      summary: Update branch
+      summary: Update own branch
       operationId: updateDealerBranch
       responses:
         '200':
@@ -339,7 +315,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/BranchResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -348,8 +324,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/BranchIdPath'
       requestBody:
         required: true
@@ -357,24 +334,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BranchRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     delete:
       tags:
       - Dealer Branches
-      summary: Delete branch
+      summary: Delete own branch
       operationId: deleteDealerBranch
       responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '204':
+          description: Branch deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -382,9 +349,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/BranchIdPath'
-  /api/v1/dealers/{dealerId}/branches/{branchId}/primary:
+  /api/v1/me/branches/{branchId}/primary:
     patch:
       tags:
       - Dealer Branches
@@ -396,9 +362,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/BranchResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -406,41 +370,44 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/BranchIdPath'
-  /api/v1/dealers/{dealerId}/users:
+  /api/v1/me/users:
     post:
       tags:
       - Dealer Users
       summary: Create dealer user
       operationId: createDealerUser
       responses:
-        '200':
-          description: Success
+        '201':
+          description: User created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/UserResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '409':
+          description: Duplicate email within this dealer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UserRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     get:
       tags:
       - Dealer Users
@@ -452,20 +419,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/UserListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/dealers/{dealerId}/users/{userId}:
+  /api/v1/me/users/{userId}:
     get:
       tags:
       - Dealer Users
@@ -477,9 +439,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/UserResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -487,7 +447,6 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/UserIdPath'
     put:
       tags:
@@ -500,7 +459,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/UserResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -509,8 +468,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/UserIdPath'
       requestBody:
         required: true
@@ -518,24 +478,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UserRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
     delete:
       tags:
       - Dealer Users
       summary: Delete dealer user
       operationId: deleteDealerUser
       responses:
-        '200':
-          description: Success
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '204':
+          description: User deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -543,9 +493,8 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/UserIdPath'
-  /api/v1/dealers/{dealerId}/users/{userId}/status:
+  /api/v1/me/users/{userId}/status:
     patch:
       tags:
       - Dealer Users
@@ -557,7 +506,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/UserResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -567,19 +516,14 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/UserIdPath'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/users/{userId}/role:
+              $ref: '#/components/schemas/UserStatusPatchRequest'
+  /api/v1/me/users/{userId}/role:
     patch:
       tags:
       - Dealer Users
@@ -591,7 +535,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/UserResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -601,23 +545,18 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/UserIdPath'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/branding:
+              $ref: '#/components/schemas/UserRolePatchRequest'
+  /api/v1/me/branding:
     get:
       tags:
       - Dealer Branding
-      summary: Get branding
+      summary: Get own branding
       operationId: getDealerBranding
       responses:
         '200':
@@ -625,21 +564,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/BrandingResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
     put:
       tags:
       - Dealer Branding
-      summary: Update branding
+      summary: Update own branding
       operationId: updateDealerBranding
       responses:
         '200':
@@ -647,28 +582,28 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/BrandingResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '409':
+          description: Custom domain or subdomain already in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/BrandingRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/branding/logo:
+  /api/v1/me/branding/logo:
     patch:
       tags:
       - Dealer Branding
@@ -680,7 +615,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/BrandingResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -689,101 +624,88 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BrandingRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
+              $ref: '#/components/schemas/BrandingLogoPatchRequest'
   /api/v1/plans:
     get:
       tags:
       - Plans
       summary: List plans
+      description: Public plan catalog — platform-wide, not dealer-owned data.
       operationId: listPlans
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/PlanListResponse'
       parameters:
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-      security: []
     post:
       tags:
       - Plans
-      summary: Create plan
+      summary: Create plan (platform admin)
       operationId: createPlan
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Plan created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/PlanResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Duplicate plan code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/PlanRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
   /api/v1/plans/{planId}:
     get:
       tags:
       - Plans
       summary: Get plan
       operationId: getPlan
+      security: []
       responses:
         '200':
           description: Success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: '#/components/schemas/PlanResponse'
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
       - $ref: '#/components/parameters/PlanIdPath'
-      security: []
     put:
       tags:
       - Plans
-      summary: Update plan
+      summary: Update plan (platform admin)
       operationId: updatePlan
       responses:
         '200':
@@ -791,7 +713,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/PlanResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -800,6 +722,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
       - $ref: '#/components/parameters/PlanIdPath'
       requestBody:
@@ -808,44 +732,44 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PlanRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/subscriptions:
+  /api/v1/me/subscriptions:
     post:
       tags:
       - Subscriptions
-      summary: Create subscription
+      summary: Create own subscription
       operationId: createDealerSubscription
       responses:
-        '200':
-          description: Success
+        '201':
+          description: Subscription created
+          headers:
+            Location:
+              schema:
+                type: string
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/SubscriptionResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
+        '409':
+          description: An active subscription already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SubscriptionRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/subscriptions/current:
+  /api/v1/me/subscriptions/current:
     get:
       tags:
       - Subscriptions
@@ -857,18 +781,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/SubscriptionResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
-  /api/v1/dealers/{dealerId}/subscriptions/history:
+  /api/v1/me/subscriptions/history:
     get:
       tags:
       - Subscriptions
@@ -880,20 +800,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/SubscriptionListResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/PageQuery'
       - $ref: '#/components/parameters/SizeQuery'
-  /api/v1/dealers/{dealerId}/subscriptions/{subscriptionId}/cancel:
+  /api/v1/me/subscriptions/{subscriptionId}/cancel:
     patch:
       tags:
       - Subscriptions
@@ -905,9 +820,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/SubscriptionResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -915,19 +828,14 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/SubscriptionIdPath'
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubscriptionRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/subscriptions/{subscriptionId}/renew:
+              $ref: '#/components/schemas/SubscriptionCancelPatchRequest'
+  /api/v1/me/subscriptions/{subscriptionId}/renew:
     patch:
       tags:
       - Subscriptions
@@ -939,7 +847,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
+                $ref: '#/components/schemas/SubscriptionResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -948,24 +856,21 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
       parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
       - $ref: '#/components/parameters/SubscriptionIdPath'
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SubscriptionRequest'
-            examples:
-              default:
-                value:
-                  sample: payload
-  /api/v1/dealers/{dealerId}/entitlements:
+              $ref: '#/components/schemas/SubscriptionRenewPatchRequest'
+  /api/v1/me/entitlements:
     get:
       tags:
       - Entitlements
-      summary: Get dealer entitlements
+      summary: Get own entitlements
       operationId: getDealerEntitlements
       responses:
         '200':
@@ -973,17 +878,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                $ref: '#/components/schemas/EntitlementsResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-      parameters:
-      - $ref: '#/components/parameters/DealerIdPath'
 components:
   securitySchemes:
     bearerAuth:
@@ -1026,62 +927,6 @@ components:
       schema:
         type: string
         format: uuid
-    VehicleIdPath:
-      name: vehicleId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    ImageIdPath:
-      name: imageId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    ManufacturerIdPath:
-      name: manufacturerId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    ModelIdPath:
-      name: modelId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    VariantIdPath:
-      name: variantId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    LeadIdPath:
-      name: leadId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    SaleRequestIdPath:
-      name: saleRequestId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
-    FinanceEnquiryIdPath:
-      name: financeEnquiryId
-      in: path
-      required: true
-      schema:
-        type: string
-        format: uuid
     PageQuery:
       name: page
       in: query
@@ -1096,22 +941,9 @@ components:
       schema:
         type: integer
         default: 20
-    QueryText:
-      name: q
-      in: query
-      required: false
-      schema:
-        type: string
-    LimitQuery:
-      name: limit
-      in: query
-      required: false
-      schema:
-        type: integer
-        default: 8
   responses:
     BadRequest:
-      description: Bad request
+      description: Malformed request (bad JSON, wrong type)
       content:
         application/json:
           schema:
@@ -1134,8 +966,8 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
-    Conflict:
-      description: Conflict
+    UnprocessableEntity:
+      description: Semantically invalid — valid JSON/types, but fails a business rule
       content:
         application/json:
           schema:
@@ -1143,6 +975,11 @@ components:
   schemas:
     ErrorResponse:
       type: object
+      required:
+      - timestamp
+      - traceId
+      - code
+      - message
       properties:
         timestamp:
           type: string
@@ -1157,23 +994,23 @@ components:
           type: array
           items:
             type: string
-    GenericResponse:
-      type: object
-      additionalProperties: true
-      example:
-        id: 018f78a0-31b2-7d4a-bd00-09fe6fbb0001
-        status: success
-    PageResponse:
+    ResponseMeta:
       type: object
       properties:
-        items:
-          type: array
-          items:
-            type: object
         page:
-          type: object
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
     DealerRequest:
       type: object
+      required:
+      - dealerName
+      - dealerSlug
+      - businessEmail
       properties:
         dealerName:
           type: string
@@ -1182,8 +1019,65 @@ components:
         businessEmail:
           type: string
           format: email
+    DealerStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+    DealerOnboardingStatusPatchRequest:
+      type: object
+      required:
+      - onboardingStatus
+      properties:
+        onboardingStatus:
+          $ref: '#/components/schemas/DealerOnboardingStatus'
+    DealerStatus:
+      type: string
+      enum:
+      - pending
+      - active
+      - suspended
+      - deactivated
+    DealerOnboardingStatus:
+      type: string
+      enum:
+      - not_started
+      - profile_complete
+      - branch_added
+      - branding_complete
+      - plan_selected
+      - complete
+    DealerResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        dealerName:
+          type: string
+        dealerSlug:
+          type: string
+        businessEmail:
+          type: string
+          format: email
+        status:
+          $ref: '#/components/schemas/DealerStatus'
+        onboardingStatus:
+          $ref: '#/components/schemas/DealerOnboardingStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     BranchRequest:
       type: object
+      required:
+      - branchName
+      - city
+      - state
       properties:
         branchName:
           type: string
@@ -1193,8 +1087,41 @@ components:
           type: string
         isPrimary:
           type: boolean
+    BranchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        isPrimary:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    BranchListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     UserRequest:
       type: object
+      required:
+      - firstName
+      - email
+      - role
       properties:
         firstName:
           type: string
@@ -1202,13 +1129,62 @@ components:
           type: string
           format: email
         role:
+          $ref: '#/components/schemas/DealerUserRole'
+    DealerUserRole:
+      type: string
+      enum:
+      - owner
+      - admin
+      - manager
+      - sales
+      - support
+    DealerUserStatus:
+      type: string
+      enum:
+      - invited
+      - active
+      - suspended
+    UserResponse:
+      type: object
+      properties:
+        id:
           type: string
-          enum:
-          - owner
-          - admin
-          - manager
-          - sales
-          - support
+          format: uuid
+        firstName:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/DealerUserRole'
+        status:
+          $ref: '#/components/schemas/DealerUserStatus'
+        createdAt:
+          type: string
+          format: date-time
+    UserListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    UserStatusPatchRequest:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/DealerUserStatus'
+    UserRolePatchRequest:
+      type: object
+      required:
+      - role
+      properties:
+        role:
+          $ref: '#/components/schemas/DealerUserRole'
     BrandingRequest:
       type: object
       properties:
@@ -1220,8 +1196,33 @@ components:
           type: string
         subdomain:
           type: string
+    BrandingResponse:
+      type: object
+      properties:
+        logoUrl:
+          type: string
+        primaryColor:
+          type: string
+        customDomain:
+          type: string
+        subdomain:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    BrandingLogoPatchRequest:
+      type: object
+      required:
+      - logoUrl
+      properties:
+        logoUrl:
+          type: string
     PlanRequest:
       type: object
+      required:
+      - planName
+      - planCode
+      - monthlyPrice
       properties:
         planName:
           type: string
@@ -1229,7 +1230,85 @@ components:
           type: string
         monthlyPrice:
           type: number
+    PlanResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        planName:
+          type: string
+        planCode:
+          type: string
+        monthlyPrice:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+    PlanListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
     SubscriptionRequest:
+      type: object
+      required:
+      - planId
+      - billingCycle
+      properties:
+        planId:
+          type: string
+          format: uuid
+        billingCycle:
+          type: string
+    SubscriptionStatus:
+      type: string
+      enum:
+      - active
+      - cancelled
+      - expired
+      - past_due
+    SubscriptionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        planId:
+          type: string
+          format: uuid
+        billingCycle:
+          type: string
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        startedAt:
+          type: string
+          format: date-time
+        currentPeriodEnd:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    SubscriptionListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubscriptionResponse'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+    SubscriptionCancelPatchRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    SubscriptionRenewPatchRequest:
       type: object
       properties:
         planId:
@@ -1237,86 +1316,19 @@ components:
           format: uuid
         billingCycle:
           type: string
-    VehicleRequest:
+    EntitlementsResponse:
       type: object
       properties:
-        variantId:
-          type: string
-          format: uuid
-        registrationNumber:
-          type: string
-        askingPrice:
-          type: number
-        kilometersDriven:
+        maxListings:
           type: integer
-    ImageRequest:
-      type: object
-      properties:
-        imageUrl:
-          type: string
-        imageType:
-          type: string
-        isPrimary:
-          type: boolean
-    ConditionReportRequest:
-      type: object
-      properties:
-        exteriorCondition:
-          type: string
-        interiorCondition:
-          type: string
-        conditionScore:
+        maxUsers:
           type: integer
-    LeadRequest:
-      type: object
-      properties:
-        vehicleId:
-          type: string
-          format: uuid
-        customer:
-          type: object
-        leadType:
-          type: string
-    SaleRequest:
-      type: object
-      properties:
-        dealerId:
-          type: string
-          format: uuid
-        customer:
-          type: object
-        manufacturerName:
-          type: string
-        modelName:
-          type: string
-    FinanceRequest:
-      type: object
-      properties:
-        vehicleId:
-          type: string
-          format: uuid
-        customer:
-          type: object
-        requestedLoanAmount:
-          type: number
-    SearchResponse:
-      type: object
-      properties:
-        items:
+        maxBranches:
+          type: integer
+        features:
           type: array
           items:
-            type: object
-        page:
-          type: object
-        facets:
-          type: object
-    ReindexRequest:
-      type: object
-      properties:
-        indexName:
-          type: string
-        reason:
-          type: string
+            type: string
 tags:
 - name: Dealers
 - name: Dealer Resolution
